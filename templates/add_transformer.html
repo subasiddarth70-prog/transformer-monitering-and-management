@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Add Transformer | SCADA System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="scada-card p-4">
+      <h4 class="fw-bold mb-4"><i class="fas fa-plus-circle text-primary me-2"></i>Register New Transformer Node</h4>
+      
+      <form id="add-transformer-form">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label text-muted">Transformer ID (Unique)</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="transformer_id" placeholder="e.g. T004" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Transformer Name</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="name" placeholder="Substation Delta Main Tx" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Substation / Location</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="location" placeholder="Industrial Zone Sector 9" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Rating / Capacity (kVA)</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="capacity" placeholder="e.g. 500 kVA" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Installation Date</label>
+            <input type="date" class="form-control bg-dark text-light border-secondary" id="installation_date">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">ESP32 Hardware Device ID</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="esp32_device_id" placeholder="ESP32_TX_004" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Initial Operational Status</label>
+            <select class="form-select bg-dark text-light border-secondary" id="status">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label text-muted">Node Description & Details</label>
+            <textarea class="form-control bg-dark text-light border-secondary" id="description" rows="3" placeholder="Provide extra specifications or grid details..."></textarea>
+          </div>
+          <div class="col-md-12 mt-4">
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+              <i class="fas fa-save me-2"></i> Register Transformer & Start Monitoring
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('add-transformer-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const payload = {
+    transformer_id: document.getElementById('transformer_id').value,
+    name: document.getElementById('name').value,
+    location: document.getElementById('location').value,
+    capacity: document.getElementById('capacity').value,
+    installation_date: document.getElementById('installation_date').value,
+    esp32_device_id: document.getElementById('esp32_device_id').value,
+    status: document.getElementById('status').value,
+    description: document.getElementById('description').value
+  };
+
+  fetch('/api/add_transformer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(res => res.json()).then(data => {
+    if (data.status === 'success') {
+      alert('Transformer node registered successfully!');
+      window.location.href = '/transformers';
+    } else {
+      alert(data.message);
+    }
+  });
+});
+</script>
+{% endblock %}

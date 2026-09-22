@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Live Telemetry Monitoring | SCADA System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold m-0"><i class="fas fa-desktop text-primary me-2"></i>Real-Time Transformer Fleet Telemetry</h4>
+  <span class="badge bg-dark text-info fs-6 border border-info"><i class="fas fa-sync fa-spin me-1"></i> Live Stream Active (5s Poll)</span>
+</div>
+
+<div class="row g-4" id="live-telemetry-grid">
+  <!-- Dynamic cards inserted via JS -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fetchLiveTelemetry() {
+  fetch('/api/latest')
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        const grid = document.getElementById('live-telemetry-grid');
+        grid.innerHTML = data.data.map(t => {
+          const telem = t.latest_telemetry || {};
+          const statusColor = t.health_status === 'Healthy' ? '#10b981' : 
+                             (t.health_status === 'Warning' ? '#f59e0b' : '#ef4444');
+
+          return `
+            <div class="col-lg-4 col-md-6">
+              <div class="scada-card p-4 position-relative" style="border-top: 5px solid ${statusColor};">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <h5 class="fw-bold m-0 text-truncate">${t.name}</h5>
+                    <small class="text-muted"><i class="fas fa-microchip me-1"></i> ${t.esp32_device_id} | ${t.capacity}</small>
+                  </div>
+                  <span class="badge ${t.health_status === 'Healthy' ? 'bg-success' : (t.health_status === 'Warning' ? 'bg-warning text-dark' : 'bg-danger')}">
+                    ${t.health_status}
+                  </span>
+                </div>
+
+                <hr class="border-secondary my-3">
+
+                <div class="row g-3 text-center mb-3">
+                  <div class="col-6">
+                    <div class="p-2 bg-dark rounded border border-secondary">
+                      <small class="text-muted d-block">Voltage</small>
+                      <span class="fs-4 fw-bold text-info">${telem.voltage || '--'} V</span>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 bg-dark rounded border border-secondary">
+                      <small class="text-muted d-block">Current</small>
+                      <span class="fs-4 fw-bold text-info">${telem.current || '--'} A</span>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 bg-dark rounded border border-secondary">
+                      <small class="text-muted d-block">Temperature</small>
+                      <span class="fs-4 fw-bold text-warning">${telem.temperature || '--'} °C</span>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 bg-dark rounded border border-secondary">
+                      <small class="text-muted d-block">Est. Power</small>
+                      <span class="fs-4 fw-bold text-success">${telem.power_kw || '0.0'} kW</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-dark rounded">
+                  <span>Oil Level: <strong class="${(telem.oil === 'LOW' || (telem.oil_level !== undefined && telem.oil_level < 20)) ? 'text-danger' : 'text-success'}">${telem.oil_level !== undefined ? telem.oil_level + '%' : (telem.oil || 'NORMAL')}</strong></span>
+                  <span>Fire Sensor: <strong class="${(telem.flame === 'YES' || telem.fire === 1) ? 'text-danger' : 'text-success'}">${(telem.flame === 'YES' || telem.fire === 1) ? 'YES (FIRE DETECTED)' : 'NO'}</strong></span>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center extra-small text-muted mb-3">
+                  <span><i class="fas fa-clock me-1"></i> Updated: ${telem.timestamp || 'N/A'}</span>
+                </div>
+
+                <a href="/transformer_details/${t.transformer_id}" class="btn btn-outline-primary w-100 fw-bold btn-sm">
+                  <i class="fas fa-chart-line me-1"></i> Open Detailed Telemetry & Analytics
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fetchLiveTelemetry();
+  setInterval(fetchLiveTelemetry, 5000);
+});
+</script>
+{% endblock %}

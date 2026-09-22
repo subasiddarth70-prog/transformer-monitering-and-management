@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Transformer Details | SCADA Monitoring{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <a href="{{ url_for('routes.transformers') }}" class="btn btn-outline-secondary btn-sm mb-2"><i class="fas fa-arrow-left me-1"></i> Back to Fleet</a>
+    <h4 class="fw-bold m-0" id="tx-title-header"><i class="fas fa-bolt text-warning me-2"></i>Transformer Node Details ({{ transformer_id }})</h4>
+  </div>
+  <span class="badge bg-success fs-6" id="tx-health-badge">Healthy</span>
+</div>
+
+<!-- Specs Header Card -->
+<div class="scada-card p-4 mb-4">
+  <div class="row g-3">
+    <div class="col-md-3">
+      <small class="text-muted d-block">Node Identifier</small>
+      <span class="fw-bold text-info" id="spec-id">{{ transformer_id }}</span>
+    </div>
+    <div class="col-md-3">
+      <small class="text-muted d-block">Grid Location</small>
+      <span class="fw-bold" id="spec-location">--</span>
+    </div>
+    <div class="col-md-3">
+      <small class="text-muted d-block">Rated Capacity</small>
+      <span class="fw-bold" id="spec-capacity">--</span>
+    </div>
+    <div class="col-md-3">
+      <small class="text-muted d-block">ESP32 Hardware ID</small>
+      <code id="spec-esp32">--</code>
+    </div>
+  </div>
+</div>
+
+<!-- Live Real-Time Gauge/Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="scada-card p-3 text-center border-start border-4 border-info">
+      <small class="text-muted">Live Voltage</small>
+      <div class="fs-2 fw-bold text-info" id="live-v">-- V</div>
+      <small class="text-muted">Threshold: 190V - 250V</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 text-center border-start border-4 border-info">
+      <small class="text-muted">Live Current</small>
+      <div class="fs-2 fw-bold text-info" id="live-i">-- A</div>
+      <small class="text-muted">Rated Load</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 text-center border-start border-4 border-warning">
+      <small class="text-muted">Transformer Temp</small>
+      <div class="fs-2 fw-bold text-warning" id="live-t">-- °C</div>
+      <small class="text-muted">Max: 60°C</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 text-center border-start border-4 border-success">
+      <small class="text-muted">Calculated Power</small>
+      <div class="fs-2 fw-bold text-success" id="live-p">-- kW</div>
+      <small class="text-muted">Real-time Load</small>
+    </div>
+  </div>
+</div>
+
+<!-- Live Chart Analytics -->
+<div class="scada-card p-4 mb-4">
+  <h5 class="fw-bold mb-3"><i class="fas fa-chart-line text-primary me-2"></i>Real-Time Telemetry Stream Graphs</h5>
+  <div class="chart-container">
+    <canvas id="txDetailChart"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const txId = "{{ transformer_id }}";
+let detailChart;
+
+function initChart() {
+  const ctx = document.getElementById('txDetailChart').getContext('2d');
+  detailChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Voltage (V)', data: [], borderColor: '#0d6efd', tension: 0.3, yAxisID: 'y' },
+        { label: 'Current (A)', data: [], borderColor: '#00b4d8', tension: 0.3, yAxisID: 'y1' },
+        { label: 'Temperature (°C)', data: [], borderColor: '#f59e0b', tension: 0.3, yAxisID: 'y' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(255,255,255,0.05)' } },
+        y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+function loadDetailData() {
+  fetch(`/api/history?transformer_id=${txId}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success' && data.data.length > 0) {
+        const history = data.data.reverse();
+        const latest = history[history.length - 1];
+
+        document.getElementById('live-v').innerText = `${latest.voltage} V`;
+        document.getElementById('live-i').innerText = `${latest.current} A`;
+        document.getElementById('live-t').innerText = `${latest.temperature} °C`;
+        document.getElementById('live-p').innerText = `${latest.power_kw || 0} kW`;
+
+        const labels = history.map(h => h.timestamp.split(' ')[1] || h.timestamp);
+        const voltages = history.map(h => h.voltage);
+        const currents = history.map(h => h.current);
+        const temps = history.map(h => h.temperature);
+
+        detailChart.data.labels = labels;
+        detailChart.data.datasets[0].data = voltages;
+        detailChart.data.datasets[1].data = currents;
+        detailChart.data.datasets[2].data = temps;
+        detailChart.update();
+      }
+    });
+
+  fetch('/api/transformers')
+    .then(res => res.json())
+    .then(data => {
+      const node = data.data.find(t => t.transformer_id === txId);
+      if (node) {
+        document.getElementById('spec-location').innerText = node.location;
+        document.getElementById('spec-capacity').innerText = node.capacity;
+        document.getElementById('spec-esp32').innerText = node.esp32_device_id;
+        document.getElementById('tx-health-badge').innerText = node.health_status;
+        document.getElementById('tx-health-badge').className = `badge fs-6 ${node.health_status === 'Healthy' ? 'bg-success' : 'bg-danger'}`;
+      }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initChart();
+  loadDetailData();
+  setInterval(loadDetailData, 5000);
+});
+</script>
+{% endblock %}

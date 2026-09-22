@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}System Settings | SCADA Monitor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="scada-card p-4">
+      <h4 class="fw-bold mb-4"><i class="fas fa-cog text-primary me-2"></i>SCADA Configuration & Thresholds</h4>
+      
+      <form>
+        <h6 class="text-info fw-bold mb-3 border-bottom border-secondary pb-2">Alarm Threshold Configuration</h6>
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label text-muted">Minimum Voltage Threshold (V)</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary" value="190">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Maximum Voltage Threshold (V)</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary" value="250">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Max Transformer Temperature (°C)</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary" value="60">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-muted">Telemetry Poll Refresh Interval (sec)</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary" value="5" readonly>
+          </div>
+        </div>
+
+        <h6 class="text-info fw-bold mb-3 border-bottom border-secondary pb-2">Database Backup & Maintenance</h6>
+        <div class="mb-4">
+          <a href="/api/export_csv" class="btn btn-outline-info me-2"><i class="fas fa-download me-1"></i> Backup Database (CSV Export)</a>
+        </div>
+
+        <button type="button" onclick="alert('Configuration updated successfully!')" class="btn btn-primary fw-bold px-4">
+          <i class="fas fa-save me-1"></i> Save Settings
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

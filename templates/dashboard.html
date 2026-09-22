@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | SCADA Transformer Health Monitoring{% endblock %}
+
+{% block content %}
+<!-- Top KPI Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-primary">
+      <div class="text-muted small">Total Transformers</div>
+      <div class="fs-2 fw-bold text-primary" id="kpi-total">0</div>
+      <div class="small text-muted"><i class="fas fa-layer-group me-1"></i> Registered Nodes</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-success">
+      <div class="text-muted small">Online / Active</div>
+      <div class="fs-2 fw-bold text-success" id="kpi-active">0</div>
+      <div class="small text-success"><i class="fas fa-wifi me-1"></i> Transmitting</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-secondary">
+      <div class="text-muted small">Offline / Inactive</div>
+      <div class="fs-2 fw-bold text-secondary" id="kpi-inactive">0</div>
+      <div class="small text-muted"><i class="fas fa-power-off me-1"></i> Disconnected</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-success">
+      <div class="text-muted small">Healthy Status</div>
+      <div class="fs-2 fw-bold text-success" id="kpi-healthy">0</div>
+      <div class="small text-success"><i class="fas fa-check-circle me-1"></i> Normal Params</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-warning">
+      <div class="text-muted small">Warning Status</div>
+      <div class="fs-2 fw-bold text-warning" id="kpi-warning">0</div>
+      <div class="small text-warning"><i class="fas fa-exclamation-triangle me-1"></i> Check Thresholds</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-lg-2">
+    <div class="scada-card p-3 text-center border-start border-4 border-danger">
+      <div class="text-muted small">Critical Status</div>
+      <div class="fs-2 fw-bold text-danger" id="kpi-critical">0</div>
+      <div class="small text-danger"><i class="fas fa-skull-crossbones me-1"></i> Immediate Action</div>
+    </div>
+  </div>
+</div>
+
+<!-- SCADA System Health & Network Telemetry Bar -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="scada-card p-3 d-flex align-items-center justify-content-between">
+      <div>
+        <div class="text-muted small">Wi-Fi Telemetry Network</div>
+        <div class="fw-bold text-success d-flex align-items-center mt-1">
+          <span class="pulse-indicator me-2"></span> Connected (ESP32 Mesh)
+        </div>
+      </div>
+      <i class="fas fa-wifi fa-2x text-muted opacity-50"></i>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 d-flex align-items-center justify-content-between">
+      <div>
+        <div class="text-muted small">Flask Backend API</div>
+        <div class="fw-bold text-info mt-1"><i class="fas fa-server me-1"></i> Active (Port 5000)</div>
+      </div>
+      <i class="fas fa-code fa-2x text-muted opacity-50"></i>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 d-flex align-items-center justify-content-between">
+      <div>
+        <div class="text-muted small">Database Storage Engine</div>
+        <div class="fw-bold text-primary mt-1"><i class="fas fa-database me-1"></i> MySQL / SQLite</div>
+      </div>
+      <i class="fas fa-hdd fa-2x text-muted opacity-50"></i>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="scada-card p-3 d-flex align-items-center justify-content-between">
+      <div>
+        <div class="text-muted small">Active Alerts Count</div>
+        <div class="fw-bold text-danger mt-1" id="kpi-alerts-count">0 Unresolved</div>
+      </div>
+      <i class="fas fa-bell fa-2x text-danger opacity-75"></i>
+    </div>
+  </div>
+</div>
+
+<!-- Grid showing Transformer Telemetry Cards & Alert Feed -->
+<div class="row g-4">
+  <!-- Live Transformer Nodes -->
+  <div class="col-lg-8">
+    <div class="scada-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="m-0 fw-bold"><i class="fas fa-th-large text-primary me-2"></i>Live Transformer Telemetry</h5>
+        <span class="badge bg-dark text-info"><i class="fas fa-sync-alt fa-spin me-1"></i> Auto-refresh 5s</span>
+      </div>
+      <div class="row g-3" id="transformer-cards-container">
+        <!-- Dynamic Cards Inserted Here via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-Time Alert Log Stream -->
+  <div class="col-lg-4">
+    <div class="scada-card p-4">
+      <h5 class="fw-bold mb-3"><i class="fas fa-bell text-warning me-2"></i>Recent Alarm Stream</h5>
+      <div id="recent-alerts-stream" style="max-height: 480px; overflow-y: auto;">
+        <!-- Dynamic Alert Feed Items -->
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fetchDashboardData() {
+  fetch('/api/dashboard_summary')
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        const s = data.summary;
+        document.getElementById('kpi-total').innerText = s.total;
+        document.getElementById('kpi-active').innerText = s.active;
+        document.getElementById('kpi-inactive').innerText = s.inactive;
+        document.getElementById('kpi-healthy').innerText = s.healthy;
+        document.getElementById('kpi-warning').innerText = s.warning;
+        document.getElementById('kpi-critical').innerText = s.critical;
+        document.getElementById('kpi-alerts-count').innerText = `${s.alerts_count} Unresolved`;
+
+        // Populate recent alerts
+        const alertStream = document.getElementById('recent-alerts-stream');
+        if (data.alerts.length === 0) {
+          alertStream.innerHTML = '<div class="text-muted text-center py-4">No active alarm conditions detected.</div>';
+        } else {
+          alertStream.innerHTML = data.alerts.map(a => `
+            <div class="p-3 mb-2 rounded bg-dark border-start border-4 ${a.severity === 'Critical' ? 'border-danger' : 'border-warning'}">
+              <div class="d-flex justify-content-between small text-muted">
+                <span class="fw-bold text-light">${a.transformer_id}</span>
+                <span>${a.timestamp}</span>
+              </div>
+              <div class="fw-bold ${a.severity === 'Critical' ? 'text-danger' : 'text-warning'} mt-1 small">
+                <i class="fas fa-exclamation-triangle me-1"></i> ${a.alert_message}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+    });
+
+  fetch('/api/latest')
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        const container = document.getElementById('transformer-cards-container');
+        container.innerHTML = data.data.map(t => {
+          const telem = t.latest_telemetry || {};
+          const statusClass = t.health_status === 'Healthy' ? 'border-success text-success' : 
+                             (t.health_status === 'Warning' ? 'border-warning text-warning' : 'border-danger text-danger');
+          const bgBadge = t.health_status === 'Healthy' ? 'bg-success' : 
+                         (t.health_status === 'Warning' ? 'bg-warning text-dark' : 'bg-danger');
+
+          return `
+            <div class="col-md-6">
+              <div class="card bg-dark text-light border ${statusClass} h-100 shadow-sm">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                  <h6 class="m-0 fw-bold text-truncate">${t.name} (${t.transformer_id})</h6>
+                  <span class="badge ${bgBadge}">${t.health_status}</span>
+                </div>
+                <div class="card-body py-2">
+                  <div class="row g-2 text-center">
+                    <div class="col-4">
+                      <small class="text-muted d-block">Voltage</small>
+                      <span class="fw-bold fs-5 text-info">${telem.voltage !== undefined ? telem.voltage : '--'} V</span>
+                    </div>
+                    <div class="col-4">
+                      <small class="text-muted d-block">Current</small>
+                      <span class="fw-bold fs-5 text-info">${telem.current !== undefined ? telem.current : '--'} A</span>
+                    </div>
+                    <div class="col-4">
+                      <small class="text-muted d-block">Temp</small>
+                      <span class="fw-bold fs-5 text-warning">${telem.temperature !== undefined ? telem.temperature : '--'} °C</span>
+                    </div>
+                  </div>
+                  <hr class="my-2 border-secondary">
+                  <div class="d-flex justify-content-between small text-muted">
+                    <span>Oil Level: <strong class="${(telem.oil === 'LOW' || (telem.oil_level !== undefined && telem.oil_level < 20)) ? 'text-danger' : 'text-success'}">${telem.oil_level !== undefined ? telem.oil_level + '%' : (telem.oil || 'NORMAL')}</strong></span>
+                    <span>Fire Sensor: <strong class="${(telem.flame === 'YES' || telem.fire === 1) ? 'text-danger' : 'text-success'}">${(telem.flame === 'YES' || telem.fire === 1) ? 'YES (FIRE DETECTED)' : 'NO'}</strong></span>
+                  </div>
+                </div>
+                <div class="card-footer bg-transparent border-0 pt-0 text-end">
+                  <a href="/transformer_details/${t.transformer_id}" class="btn btn-sm btn-outline-info w-100">
+                    <i class="fas fa-chart-area me-1"></i> View Telemetry & Real-Time Graphs
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fetchDashboardData();
+  setInterval(fetchDashboardData, 5000);
+});
+</script>
+{% endblock %}

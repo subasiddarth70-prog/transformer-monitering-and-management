@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCADA Login | Transformer Health Monitor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/scada_style.css') }}">
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: radial-gradient(circle, #1c2541 0%, #0b132b 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 2.5rem;
+      border-radius: 16px;
+      background: rgba(28, 37, 65, 0.95);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card text-center">
+    <div class="mb-4">
+      <i class="fas fa-bolt text-warning fa-3x mb-2"></i>
+      <h3 class="fw-bold text-light">Transformer SCADA</h3>
+      <p class="text-muted small">Final Year Engineering Project Portal</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-danger py-2 small mb-3"><i class="fas fa-exclamation-circle me-1"></i> {{ error }}</div>
+    {% endif %}
+
+    <form action="{{ url_for('routes.login_page') }}" method="POST">
+      <div class="form-floating mb-3 text-start">
+        <input type="text" class="form-control bg-dark text-light border-secondary" id="username" name="username" placeholder="Username" required value="admin">
+        <label for="username" class="text-muted"><i class="fas fa-user me-1"></i> Username</label>
+      </div>
+      <div class="form-floating mb-4 text-start">
+        <input type="password" class="form-control bg-dark text-light border-secondary" id="password" name="password" placeholder="Password" required value="admin123">
+        <label for="password" class="text-muted"><i class="fas fa-lock me-1"></i> Password</label>
+      </div>
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow">
+        <i class="fas fa-sign-in-alt me-2"></i> Secure SCADA Login
+      </button>
+    </form>
+    
+    <div class="mt-4 pt-3 border-top border-secondary text-muted extra-small">
+      <span>Default Credentials: <code>admin</code> / <code>admin123</code></span>
+    </div>
+  </div>
+</body>
+</html>

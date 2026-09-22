@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Graph Analytics | SCADA System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold m-0"><i class="fas fa-chart-line text-primary me-2"></i>Multi-Parameter Graph Analytics</h4>
+  <div class="d-flex gap-2">
+    <select id="time-range-select" class="form-select bg-dark text-light border-secondary" onchange="fetchAnalyticsData()">
+      <option value="1h">Last 1 Hour</option>
+      <option value="today" selected>Today</option>
+      <option value="7d">Last 7 Days</option>
+      <option value="30d">Last 30 Days</option>
+    </select>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Voltage Trend Graph -->
+  <div class="col-lg-6">
+    <div class="scada-card p-4">
+      <h6 class="fw-bold text-info mb-3"><i class="fas fa-bolt me-2"></i>Voltage Trend (V) - T001</h6>
+      <div id="v-no-data" class="text-center py-4 text-muted d-none">No telemetry data available for T001</div>
+      <div class="chart-container" id="v-chart-container">
+        <canvas id="voltageChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Current Trend Graph -->
+  <div class="col-lg-6">
+    <div class="scada-card p-4">
+      <h6 class="fw-bold text-primary mb-3"><i class="fas fa-wave-square me-2"></i>Current Load (A) - T001</h6>
+      <div id="i-no-data" class="text-center py-4 text-muted d-none">No telemetry data available for T001</div>
+      <div class="chart-container" id="i-chart-container">
+        <canvas id="currentChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Temperature Graph -->
+  <div class="col-lg-6">
+    <div class="scada-card p-4">
+      <h6 class="fw-bold text-warning mb-3"><i class="fas fa-thermometer-half me-2"></i>Thermal Health (°C) - T001</h6>
+      <div id="t-no-data" class="text-center py-4 text-muted d-none">No telemetry data available for T001</div>
+      <div class="chart-container" id="t-chart-container">
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Oil Level Graph -->
+  <div class="col-lg-6">
+    <div class="scada-card p-4">
+      <h6 class="fw-bold text-success mb-3"><i class="fas fa-oil-can me-2"></i>Oil Level (%) - T001</h6>
+      <div id="oil-no-data" class="text-center py-4 text-muted d-none">No telemetry data available for T001</div>
+      <div class="chart-container" id="oil-chart-container">
+        <canvas id="oilChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let vChart, iChart, tChart, oilChart;
+
+function initCharts() {
+  const vCtx = document.getElementById('voltageChart').getContext('2d');
+  const iCtx = document.getElementById('currentChart').getContext('2d');
+  const tCtx = document.getElementById('tempChart').getContext('2d');
+  const oilCtx = document.getElementById('oilChart').getContext('2d');
+
+  const chartOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' } }
+    }
+  };
+
+  vChart = new Chart(vCtx, { type: 'line', options: chartOpts, data: { labels: [], datasets: [{ label: 'Voltage (V)', data: [], borderColor: '#00b4d8', backgroundColor: 'rgba(0,180,216,0.1)', fill: true, tension: 0.2 }] } });
+  iChart = new Chart(iCtx, { type: 'line', options: chartOpts, data: { labels: [], datasets: [{ label: 'Current (A)', data: [], borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,0.1)', fill: true, tension: 0.2 }] } });
+  tChart = new Chart(tCtx, { type: 'line', options: chartOpts, data: { labels: [], datasets: [{ label: 'Temperature (°C)', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', fill: true, tension: 0.2 }] } });
+  oilChart = new Chart(oilCtx, { type: 'line', options: chartOpts, data: { labels: [], datasets: [{ label: 'Oil Level (%)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.2 }] } });
+}
+
+function fetchAnalyticsData() {
+  fetch('/api/transformer/T001/telemetry?limit=50')
+    .then(res => res.json())
+    .then(history => {
+      const emptyState = !Array.isArray(history) || history.length === 0;
+
+      document.querySelectorAll('.text-muted.d-none, .chart-container').forEach(el => {
+        if (el.id.endsWith('no-data')) {
+          el.classList.toggle('d-none', !emptyState);
+        }
+      });
+
+      if (emptyState) return;
+
+      const labels = history.map(h => {
+        if (!h.timestamp) return '';
+        const parts = h.timestamp.split(' ');
+        return parts.length > 1 ? parts[1] : h.timestamp;
+      });
+
+      vChart.data.labels = labels;
+      vChart.data.datasets[0].data = history.map(h => h.voltage);
+      vChart.update();
+
+      iChart.data.labels = labels;
+      iChart.data.datasets[0].data = history.map(h => h.current);
+      iChart.update();
+
+      tChart.data.labels = labels;
+      tChart.data.datasets[0].data = history.map(h => h.temperature);
+      tChart.update();
+
+      oilChart.data.labels = labels;
+      oilChart.data.datasets[0].data = history.map(h => h.oil_level !== undefined ? h.oil_level : (h.oil === 'LOW' ? 15 : 75));
+      oilChart.update();
+    })
+    .catch(err => {
+      console.error("Failed to load telemetry graphs data:", err);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initCharts();
+  fetchAnalyticsData();
+  setInterval(fetchAnalyticsData, 4000);
+});
+</script>
+{% endblock %}

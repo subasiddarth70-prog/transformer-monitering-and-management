@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Telemetry History | SCADA System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold m-0"><i class="fas fa-history text-primary me-2"></i>Historical Telemetry Logs</h4>
+  <div class="d-flex gap-2">
+    <a href="/api/export_csv" class="btn btn-outline-success btn-sm"><i class="fas fa-file-excel me-1"></i> Export CSV / Excel</a>
+    <button onclick="window.print()" class="btn btn-outline-light btn-sm"><i class="fas fa-print me-1"></i> Print Log Report</button>
+  </div>
+</div>
+
+<div class="scada-card p-4">
+  <div class="table-responsive">
+    <table class="table table-dark table-striped table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Log ID</th>
+          <th>Transformer ID</th>
+          <th>Voltage (V)</th>
+          <th>Current (A)</th>
+          <th>Temp (°C)</th>
+          <th>Oil Status</th>
+          <th>Flame Detection</th>
+          <th>Health State</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody id="history-table-body">
+        <!-- Dynamic Data -->
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadHistory() {
+  fetch('/api/history')
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        const tbody = document.getElementById('history-table-body');
+        tbody.innerHTML = data.data.map(h => `
+          <tr>
+            <td>#${h.id}</td>
+            <td class="fw-bold text-info">${h.transformer_id}</td>
+            <td>${h.voltage} V</td>
+            <td>${h.current} A</td>
+            <td>${h.temperature} °C</td>
+            <td><span class="badge ${h.oil === 'LOW' ? 'bg-danger' : 'bg-success'}">${h.oil}</span></td>
+            <td><span class="badge ${h.flame === 'YES' ? 'bg-danger' : 'bg-success'}">${h.flame}</span></td>
+            <td><span class="badge ${h.health_status === 'Healthy' ? 'bg-success' : 'bg-warning text-dark'}">${h.health_status}</span></td>
+            <td class="small text-muted">${h.timestamp}</td>
+          </tr>
+        `).join('');
+      }
+    });
+}
+document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Transformers | SCADA System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold m-0"><i class="fas fa-broadcast-tower text-primary me-2"></i>Transformer Fleet Management</h4>
+  <a href="{{ url_for('routes.add_transformer_page') }}" class="btn btn-primary fw-bold">
+    <i class="fas fa-plus-circle me-1"></i> Add New Transformer Node
+  </a>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="scada-card p-3 mb-4">
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="input-group">
+        <span class="input-group-text bg-dark text-muted border-secondary"><i class="fas fa-search"></i></span>
+        <input type="text" id="search-input" class="form-control bg-dark text-light border-secondary" placeholder="Search by ID, Name, Location or ESP32 Device ID..." onkeyup="filterTransformers()">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select id="status-filter" class="form-select bg-dark text-light border-secondary" onchange="filterTransformers()">
+        <option value="ALL">All Statuses</option>
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select id="health-filter" class="form-select bg-dark text-light border-secondary" onchange="filterTransformers()">
+        <option value="ALL">All Health States</option>
+        <option value="Healthy">Healthy</option>
+        <option value="Warning">Warning</option>
+        <option value="Critical">Critical</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- Transformers Table -->
+<div class="scada-card p-4">
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Transformer ID</th>
+          <th>Name</th>
+          <th>Location</th>
+          <th>Capacity</th>
+          <th>ESP32 Device ID</th>
+          <th>Status</th>
+          <th>Health</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="transformers-table-body">
+        <!-- Dynamic Rows -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit Transformer Modal -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark text-light border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title"><i class="fas fa-edit me-2 text-info"></i>Edit Transformer Node</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-transformer-form">
+          <input type="hidden" id="edit_transformer_id">
+          <div class="mb-3">
+            <label class="form-label text-muted">Transformer Name</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="edit_name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted">Location</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="edit_location" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted">Capacity (kVA)</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="edit_capacity" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted">ESP32 Device ID</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary" id="edit_esp32_device_id" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted">Operational Status</label>
+            <select class="form-select bg-dark text-light border-secondary" id="edit_status">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted">Description</label>
+            <textarea class="form-control bg-dark text-light border-secondary" id="edit_description" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 fw-bold">Save Changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allTransformers = [];
+
+function loadTransformers() {
+  fetch('/api/transformers')
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        allTransformers = data.data;
+        renderTable(allTransformers);
+      }
+    });
+}
+
+function renderTable(list) {
+  const tbody = document.getElementById('transformers-table-body');
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">No transformer nodes found matching criteria.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(t => `
+    <tr>
+      <td class="fw-bold text-info">${t.transformer_id}</td>
+      <td>${t.name}</td>
+      <td>${t.location}</td>
+      <td><span class="badge bg-secondary">${t.capacity}</span></td>
+      <td><code>${t.esp32_device_id}</code></td>
+      <td>
+        <span class="badge ${t.status === 'Active' ? 'bg-success' : 'bg-secondary'}">${t.status}</span>
+      </td>
+      <td>
+        <span class="badge ${t.health_status === 'Healthy' ? 'bg-success' : (t.health_status === 'Warning' ? 'bg-warning text-dark' : 'bg-danger')}">
+          ${t.health_status}
+        </span>
+      </td>
+      <td>
+        <div class="btn-group btn-group-sm">
+          <a href="/transformer_details/${t.transformer_id}" class="btn btn-outline-info" title="View Telemetry"><i class="fas fa-eye"></i></a>
+          <button class="btn btn-outline-warning" onclick='openEditModal(${JSON.stringify(t)})' title="Edit Node"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-outline-danger" onclick="deleteTransformer('${t.transformer_id}')" title="Delete Node"><i class="fas fa-trash-alt"></i></button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function filterTransformers() {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  const status = document.getElementById('status-filter').value;
+  const health = document.getElementById('health-filter').value;
+
+  const filtered = allTransformers.filter(t => {
+    const matchesQuery = t.transformer_id.toLowerCase().includes(query) ||
+                         t.name.toLowerCase().includes(query) ||
+                         t.location.toLowerCase().includes(query) ||
+                         t.esp32_device_id.toLowerCase().includes(query);
+    const matchesStatus = status === 'ALL' || t.status === status;
+    const matchesHealth = health === 'ALL' || t.health_status === health;
+
+    return matchesQuery && matchesStatus && matchesHealth;
+  });
+
+  renderTable(filtered);
+}
+
+function openEditModal(t) {
+  document.getElementById('edit_transformer_id').value = t.transformer_id;
+  document.getElementById('edit_name').value = t.name;
+  document.getElementById('edit_location').value = t.location;
+  document.getElementById('edit_capacity').value = t.capacity;
+  document.getElementById('edit_esp32_device_id').value = t.esp32_device_id;
+  document.getElementById('edit_status').value = t.status;
+  document.getElementById('edit_description').value = t.description || '';
+  
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+document.getElementById('edit-transformer-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const payload = {
+    transformer_id: document.getElementById('edit_transformer_id').value,
+    name: document.getElementById('edit_name').value,
+    location: document.getElementById('edit_location').value,
+    capacity: document.getElementById('edit_capacity').value,
+    esp32_device_id: document.getElementById('edit_esp32_device_id').value,
+    status: document.getElementById('edit_status').value,
+    description: document.getElementById('edit_description').value
+  };
+
+  fetch('/api/update_transformer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(res => res.json()).then(data => {
+    if (data.status === 'success') {
+      bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+      loadTransformers();
+    } else {
+      alert(data.message);
+    }
+  });
+});
+
+function deleteTransformer(t_id) {
+  if (confirm(`Are you sure you want to delete transformer node ${t_id}?`)) {
+    fetch('/api/delete_transformer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transformer_id: t_id })
+    }).then(res => res.json()).then(data => {
+      if (data.status === 'success') {
+        loadTransformers();
+      } else {
+        alert(data.message);
+      }
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadTransformers);
+</script>
+{% endblock %}
